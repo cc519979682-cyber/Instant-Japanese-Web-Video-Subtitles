@@ -4,6 +4,8 @@
 
 使用带 Tcl/Tk 的 64 位 CPython 3.10、Git、Node.js 和 Windows 自带的 tar。正式构建使用 Python 3.10.11。建议在干净的虚拟环境中安装锁定依赖。
 
+完整媒体测试还需要 PATH 中有 ffmpeg.exe。可将已安装的听幕目录下的 `data\runtime\ffmpeg` 临时加入当前终端的 PATH。缺少 FFmpeg 时，相关媒体测试会跳过。v2.0.0 标签中的一项测试在 FFmpeg 9.1 生成 16 kHz AAC 样片时可能卡住，建议使用 main 分支更新后的测试或用 FFmpeg 8.1.1 复测该标签。播放器实际使用的是音频解码。
+
 ```powershell
 git clone https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles.git
 Set-Location Instant-Japanese-Web-Video-Subtitles

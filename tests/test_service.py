@@ -323,9 +323,13 @@ def test_disguised_hls_segments_are_read_and_web_pages_skipped(media_server, tmp
     url, duration = media_server
     hls = tmp_path / "hls"
     hls.mkdir()
+    # The Windows FFmpeg 9.1 AAC encoder can stall on this 16 kHz mono
+    # fixture at its default bitrate. Use typical web audio parameters.
     subprocess.run([find_ffmpeg(), "-nostdin", "-loglevel", "error", "-i", str(tmp_path / "talk.wav"),
-                    "-c:a", "aac", "-f", "hls", "-hls_time", "4", "-hls_playlist_type", "vod",
-                    "-hls_segment_filename", str(hls / "seg%d.ts"), str(hls / "v.m3u8")], check=True)
+                    "-ar", "48000", "-c:a", "aac", "-b:a", "64k", "-f", "hls",
+                    "-hls_time", "4", "-hls_playlist_type", "vod",
+                    "-hls_segment_filename", str(hls / "seg%d.ts"), str(hls / "v.m3u8")],
+                   check=True, timeout=30)
     playlist = (hls / "v.m3u8").read_text()
     for seg in hls.glob("seg*.ts"):
         seg.rename(seg.with_suffix(".css"))
