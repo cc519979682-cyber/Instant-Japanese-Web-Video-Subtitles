@@ -1,0 +1,130 @@
+[
+  {
+    "dest": "models/k2-jp/decoder-epoch-99-avg-1.int8.onnx",
+    "size": 2959337,
+    "sha256": "8f0bff94d38797b03b762634ed03211a8e303d06cc4603cdd0cf4199d6eb1485",
+    "urls": [
+      "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/decoder-epoch-99-avg-1.int8.onnx",
+      "https://hf-mirror.com/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/decoder-epoch-99-avg-1.int8.onnx"
+    ],
+    "group": "k2"
+  },
+  {
+    "dest": "models/k2-jp/encoder-epoch-99-avg-1.int8.onnx",
+    "size": 154670139,
+    "sha256": "2c7bd08a8a99f9ddd0d9e458456577b1f6279214e51426f114f9eced44c54e1d",
+    "urls": [
+      "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/encoder-epoch-99-avg-1.int8.onnx",
+      "https://hf-mirror.com/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/encoder-epoch-99-avg-1.int8.onnx"
+    ],
+    "group": "k2"
+  },
+  {
+    "dest": "models/k2-jp/joiner-epoch-99-avg-1.int8.onnx",
+    "size": 2696970,
+    "sha256": "49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de",
+    "urls": [
+      "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/joiner-epoch-99-avg-1.int8.onnx",
+      "https://hf-mirror.com/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/joiner-epoch-99-avg-1.int8.onnx"
+    ],
+    "group": "k2"
+  },
+  {
+    "dest": "models/k2-jp/tokens.txt",
+    "size": 45754,
+    "sha256": "2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def",
+    "urls": [
+      "https://huggingface.co/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/tokens.txt",
+      "https://hf-mirror.com/reazon-research/reazonspeech-k2-v2/resolve/291488c8151be24d7da4bf7af26e533fad96e407/tokens.txt"
+    ],
+    "group": "k2"
+  },
+  {
+    "dest": "models/haas-ja-flow/Haas-616M-ja-v1.0-Q5_K.gguf",
+    "size": 428021280,
+    "sha256": "880ee2d3068b98834d88cff5794442a7f36f1808a6b365a5f6188a060b689658",
+    "urls": [
+      "https://huggingface.co/sakasegawa/Haas-ja-v1.0-GGUF/resolve/8cd7a68b89e6e602a8dbad980d0e048cdd998169/Haas-616M-ja-v1.0-Q5_K.gguf",
+      "https://hf-mirror.com/sakasegawa/Haas-ja-v1.0-GGUF/resolve/8cd7a68b89e6e602a8dbad980d0e048cdd998169/Haas-616M-ja-v1.0-Q5_K.gguf"
+    ],
+    "group": "haas"
+  },
+  {
+    "dest": "models/Hy-MT2-1.8B-Q4_K_M.gguf",
+    "size": 1133080448,
+    "sha256": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699",
+    "urls": [
+      "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT2-1.8B-GGUF/resolve/master/Hy-MT2-1.8B-Q4_K_M.gguf",
+      "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf",
+      "https://hf-mirror.com/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf"
+    ],
+    "group": "small"
+  },
+  {
+    "dest": "models/Hy-MT3-7B-Q4_K_M.gguf",
+    "size": 5145531232,
+    "sha256": "e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9",
+    "urls": [
+      "https://modelscope.cn/models/Tencent-Hunyuan/Hy-MT3-7B-GGUF/resolve/master/Hy-MT3-7B-Q4_K_M.gguf",
+      "https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/main/Hy-MT3-7B-Q4_K_M.gguf",
+      "https://hf-mirror.com/tencent/Hy-MT3-7B-GGUF/resolve/main/Hy-MT3-7B-Q4_K_M.gguf"
+    ],
+    "group": "large"
+  },
+  {
+    "dest": "models/Confucius4-R2T2-Q8_0.gguf",
+    "size": 1834422208,
+    "sha256": "151097e43957a19984ea7de66e8144ce69b95039eb31c93da4f58db367e455c3",
+    "urls": [
+      "https://huggingface.co/netease-youdao/Confucius4-R2T2-GGUF/resolve/86ff0251cb9f456b63aeef5f80137f104e22869a/Confucius4-R2T2-Q8_0.gguf",
+      "https://hf-mirror.com/netease-youdao/Confucius4-R2T2-GGUF/resolve/86ff0251cb9f456b63aeef5f80137f104e22869a/Confucius4-R2T2-Q8_0.gguf"
+    ],
+    "group": "conf"
+  },
+  {
+    "dest": "models/mmproj-Confucius4-R2T2-f16.gguf",
+    "size": 641773984,
+    "sha256": "0057b28b8814e431a28e3d1002343eef2d1676bbf8b0625351ae4550ac4e595d",
+    "urls": [
+      "https://huggingface.co/netease-youdao/Confucius4-R2T2-GGUF/resolve/86ff0251cb9f456b63aeef5f80137f104e22869a/mmproj-Confucius4-R2T2-f16.gguf",
+      "https://hf-mirror.com/netease-youdao/Confucius4-R2T2-GGUF/resolve/86ff0251cb9f456b63aeef5f80137f104e22869a/mmproj-Confucius4-R2T2-f16.gguf"
+    ],
+    "group": "conf"
+  },
+  {
+    "group": "tools",
+    "dest": "runtime/ffmpeg/ffmpeg.exe",
+    "member": "ffmpeg-9.1-essentials_build/bin/ffmpeg.exe",
+    "size": 119467219,
+    "sha256": "b9bbbb3acece000cbeec994f856649354e52c773807841e78908374b24d658fd",
+    "urls": [
+      "https://github.com/GyanD/codexffmpeg/releases/download/9.1/ffmpeg-9.1-essentials_build.zip",
+      "https://api.github.com/repos/GyanD/codexffmpeg/releases/assets/770807296"
+    ],
+    "installed_size": 110590976,
+    "installed_sha256": "ed8f66cb877087a96f5bbb40a2944f0e764f2ad8870d5cb647360d912e62bc07"
+  },
+  {
+    "group": "tools",
+    "dest": "runtime/yt-dlp.exe",
+    "size": 23676803,
+    "sha256": "4ecf269cf8d492df9a1e5c8b52658a2b531bb18cb7739045229707fa3d8c76b6",
+    "urls": [
+      "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.12/yt-dlp.exe",
+      "https://api.github.com/repos/yt-dlp/yt-dlp/releases/assets/872332768"
+    ]
+  },
+  {
+    "group": "tools",
+    "dest": "runtime/deno/deno.exe",
+    "member": "deno.exe",
+    "size": 44231544,
+    "sha256": "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d",
+    "urls": [
+      "https://github.com/denoland/deno/releases/download/v2.9.10/deno-x86_64-pc-windows-msvc.zip",
+      "https://api.github.com/repos/denoland/deno/releases/assets/921740181"
+    ],
+    "installed_size": 101156128,
+    "installed_sha256": "428008ea031e5de664a50d321e1f628bde45d6d40d333e861868b1af412340b2"
+  }
+]

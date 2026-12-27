@@ -1,0 +1,29 @@
+{
+  "llama": {
+    "name": "llama.zip",
+    "size": 39346797,
+    "sha256": "b4ae261e98b2d74a2fa2167175d5f5441a3219fb2592228d207223cb5e961982",
+    "urls": [
+      "https://github.com/ggml-org/llama.cpp/releases/download/b12818/llama-b12818-bin-win-vulkan-x64.zip",
+      "https://api.github.com/repos/ggml-org/llama.cpp/releases/assets/802004537"
+    ]
+  },
+  "speech": {
+    "name": "speech.zip",
+    "size": 21526457,
+    "sha256": "e4e7c6d9d8e4d136f0dd5227088a5bcbe2f360810c33c42697c047a409d72089",
+    "urls": [
+      "https://github.com/nyosegawa/speech.cpp/releases/download/v0.20.3/speech-0.20.3-windows-x64-vulkan.zip",
+      "https://api.github.com/repos/nyosegawa/speech.cpp/releases/assets/951257111"
+    ]
+  },
+  "vad": {
+    "name": "silero_vad.onnx",
+    "size": 2204103,
+    "sha256": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+    "urls": [
+      "https://raw.githubusercontent.com/snakers4/silero-vad/446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/src/silero_vad/data/silero_vad.onnx",
+      "https://api.github.com/repos/snakers4/silero-vad/contents/src/silero_vad/data/silero_vad.onnx?ref=446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4"
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+OpenCC ver.1.4.2, Apache License 2.0
+Copyright OpenCC contributors
+https://github.com/BYVoid/OpenCC/tree/ver.1.4.2/data/dictionary
+TSCharacters.txt and TSPhrases.txt unmodified, first candidate and longest matching phrase used locally.
+{
+ "data/dictionary/TSCharacters.txt": "fbe8912067fda73c3d3a491d5cc8bc3698125291",
+ "data/dictionary/TSPhrases.txt": "fad5e9bac0516e30be994cb14ab1128f9abb8ea0",
+ "LICENSE": "9f7a310eb2b143dfc4b73551ea60ca17eb2b981f"
+}

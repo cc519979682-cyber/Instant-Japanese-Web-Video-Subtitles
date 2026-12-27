@@ -1,0 +1,50 @@
+{
+  "manifest_version": 3,
+  "name": "听幕 MimiCue",
+  "version": "2.0.0",
+  "description": "为网页日语视频生成简体中文字幕。支持本地预读、实时听译、拖动跟随、固定字号与字幕导出。",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAzm0byKZ3oHCOdxjj+Ov1drmI9oa8w4s6TJGCwMuIC3b9cud08uOHKUWi3XyHt5u8SEH3KzwF/T8H4c32X3L35Etadk0wdBJ+tiHKQz8Pu6/41KAMRtiy5nXJy3JEBEuLhI9tUsZmVAq4YS9ay6LmRRF5XSPECkHXPN+1LXFJRuqbrIDKuvnArVF69lQnED0llsIZLxkAcnfWeUVRuPmaQ/BJ9ezmUXKbJY/wdDmjQeAGJtH3/BKWdUJCJlUEsrd+793MFMr0o0fx1B0qsZ0yQs6sWIbIHrvw5/W2G+Rpg4rqIUaHB7v1zlzaAOeozwUZ468LetG+VmWlk/nOFeYQRQIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    },
+    "default_title": "听幕 MimiCue"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "webRequest",
+    "tabCapture",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "js": [
+        "labels.js",
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ],
+  "minimum_chrome_version": "116"
+}

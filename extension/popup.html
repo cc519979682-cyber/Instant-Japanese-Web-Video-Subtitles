@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <title>听幕 MimiCue</title>
+  <style>
+    :root { color-scheme: light dark; --paper:#f3f6fa; --card:#fff; --ink:#132d37; --meta:#556773; --rule:#d9e3ea; --key:#006b63; --tint:#def3ec; --signal:#11806e; }
+    @media (prefers-color-scheme:dark) {
+      :root { --paper:#101b22; --card:#192930; --ink:#e6f1f0; --meta:#aec1c7; --rule:#36484f; --key:#96e3cf; --tint:#1c413e; --signal:#2dba9d; }
+    }
+    * { box-sizing:border-box }
+    body { width:354px; margin:0; padding:15px 15px 13px; background:var(--paper); color:var(--ink); font:14px/1.45 "Microsoft YaHei UI",system-ui,sans-serif; }
+    header, .row,.tools,.buttons,.sizebar,.line { display:flex; align-items:center; gap:9px }
+    header { margin:0 2px 13px }
+    header svg { flex:none; width:32px; height:32px }
+    #machine { display:block; margin-top:1px; font-size:11px; letter-spacing:0; font-weight:500; color:var(--meta) }
+    #languageHint { margin:2px 0 8px; }
+    h1 { margin:0; font-size:17px; font-weight:700; flex:auto }
+    .group { border:1px solid var(--rule); border-radius:13px; margin:0 0 10px; padding:5px 13px; background:var(--card) }
+    .row { justify-content:space-between; min-height:43px }
+    .row + .row { border-top:1px solid var(--rule) }
+    .row>span,.title { white-space:nowrap; min-width:0; overflow:hidden; text-overflow:ellipsis }
+    .title { font-weight:600; color:var(--meta); font-size:12px }
+    input,select,button { font:inherit; cursor:pointer; color:inherit; accent-color:var(--key) }
+    select,button { border:1px solid var(--rule); background:var(--card); border-radius:7px; padding:5px 8px }
+    select { width:168px; padding:3px 7px }
+    :focus-visible { outline:2px solid var(--key); outline-offset:2px }
+    input[type=checkbox] { appearance:none; height:21px; width:36px; flex:none; border-radius:20px; margin:0; padding:3px; background:#8c9ba3 }
+    input[type=checkbox]::before { display:block; width:15px; height:15px; border-radius:50%; background:white; content:"" }
+    input[type=checkbox]:checked { background:#087b6d }
+    input[type=checkbox]:checked::before { transform:translateX(15px) }
+    .subtle { color:var(--meta); font-size:12px; line-height:1.55 }
+    .sizebar { margin:0 0 8px; gap:12px }
+    input[type=range] { width:100%; min-width:78px; flex:1; height:16px; margin:0; accent-color:var(--signal) }
+    .sizebar button { font-size:12px; padding:1px 6px; color:var(--meta) }
+    .value { font-variant-numeric:tabular-nums; color:var(--key); font-weight:600 }
+    #assistNote { margin:-5px 0 7px }
+    .status { padding:12px 13px; margin-bottom:0 }
+    #state { font-size:14px; font-weight:600; margin:4px 0; overflow-wrap:anywhere }
+    #state[data-active=true] { color:var(--key) }
+    .progress { height:5px; border-radius:4px; margin:9px 0; background:var(--rule); overflow:hidden; position:relative }
+    .progress>div { position:absolute; top:0; bottom:0; background:var(--signal) }
+    .progress>.head { width:2px; background:var(--ink) }
+    .buttons { margin-top:10px }
+    button { flex:1; font-weight:500; font-size:13px; padding:7px 4px }
+    button:not(:disabled):hover { border-color:var(--key); background:var(--tint) }
+    input:disabled,button:disabled { opacity:.51; cursor:default }
+    #live { width:100%; margin:10px 0 6px; background:#076f64; border-color:#076f64; color:white; font-weight:600; font-size:14px }
+    #live:hover { background:#045e56 }
+    #live[data-on="1"] { background:var(--tint); color:var(--key) }
+    #detail:empty { display:none }
+    #liveNote { font-size:12px }
+
+    .status { margin:0 0 10px; padding:13px 14px; border-color:color-mix(in srgb,var(--signal) 24%,var(--rule)); background:linear-gradient(116deg,var(--card) 4%,color-mix(in srgb,var(--tint) 54%,var(--card)) 100%) }
+    #pair { font-weight:700; font-size:18px; letter-spacing:.02em; margin:3px 0 }
+    #pair .arrow { color:var(--key); margin:0 8px }
+    #state { font-weight:500; font-size:13px; line-height:1.6; margin:4px 0 0; }
+    #videoTitle { display:flex; align-items:center; max-width:100%; font-weight:500; font-size:12px }
+    #videoTitle::before { content:""; background:var(--signal); display:block; margin-right:6px; width:7px; height:7px; flex:none; border-radius:50% }
+    [data-off=true] #videoTitle::before { background:var(--meta) }
+    #videoTitleText { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+    #detail { margin-top:4px }
+    #more { padding:0 13px; margin-bottom:0 }
+    summary { cursor:pointer; user-select:none; padding:11px 0; font-weight:600; font-size:13px }
+    summary span { color:var(--meta); font-size:12px; float:right; font-weight:400 }
+    details[open] summary { border-bottom:1px solid var(--rule) }
+    .quiet { font-size:12px; color:var(--key); margin:9px 0 0; padding:5px 9px }
+    #assistNote { margin:0 0 12px }
+    .tools { font-size:13px }
+    .tools-section { margin:10px 0 0 }
+    .tools-section .buttons { margin-top:8px }
+    .sizebar { margin-bottom:11px }
+    #siteRow { font-size:13px }
+    #exportNote { margin:4px 0 0 }
+    #live { background:var(--card); color:var(--key); border-color:var(--rule); font-size:13px; font-weight:600; padding:6px 2px; margin:9px 0 4px }
+    #live:hover { background:var(--tint); border-color:var(--key) }
+    #live[data-on="1"], #live[data-needed=true] { background:#076f64; color:#fff; border-color:#076f64 }
+    #liveNote { line-height:1.45; font-size:12px }
+    .group button,.group select { transition:background-color 90ms }
+    body[data-loading=true] header label,body[data-loading=true] #pair,body[data-loading=true] #assistFlag { visibility:hidden }
+    body[data-loading=true] #more,body[data-loading=true] .sizebar { pointer-events:none; opacity:.55 }
+    [hidden]{ display:none!important }
+    @media (forced-colors:active) { input[type=checkbox] { appearance:auto } }
+  </style>
+</head>
+<body data-loading="true">
+  <header>
+    <svg viewBox="0 0 32 32" aria-hidden="true" fill="none">
+      <rect width="32" height="32" rx="9" fill="#076f64"/>
+      <path d="M7 14v3m4-7v10m5-13v14m5-10v7m4-4v2" stroke="#f3fffc" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M7 25h8m3 0h7" stroke="#a3eccc" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+    <h1>听幕 MimiCue<span id="machine">正在连接本机…</span></h1>
+    <label class="tools">总开关<input type="checkbox" id="enabled" disabled title="启用所有网站的字幕"></label>
+  </header>
+  <section class="group status" id="card" aria-label="字幕状态">
+    <div class="title" id="videoTitle"><span id="videoTitleText">本地自动字幕</span></div>
+    <div id="pair"><span id="from">日语</span><span class="arrow" aria-label="译为">→</span><span id="to">简体中文</span></div>
+    <div id="state" role="status">正在读取设置…</div>
+    <div class="progress" id="progress" hidden><div id="ready"></div><div class="head" id="head"></div></div>
+    <div class="subtle" id="detail"></div>
+    <button type="button" id="preset" class="quiet" hidden>切回日语译中文</button>
+    <button type="button" id="live" hidden>极速听译</button>
+    <div class="subtle" id="liveNote" hidden>手动听译仅共享当前标签页的声音。</div>
+  </section>
+  <section class="group" aria-label="常用设置">
+    <label id="siteRow" class="row" hidden><span>在 <b id="site">当前网站</b> 启用</span><input type="checkbox" id="siteOn"></label>
+    <label class="row" for="displayMode"><span>实时字幕</span>
+      <select id="displayMode" disabled>
+        <option value="anchor">固定起点，向右补字</option>
+        <option value="final">只看完整句</option>
+        <option value="center">实时居中</option>
+      </select>
+    </label>
+    <label class="row" for="subtitleSize"><span>固定字号</span><output class="value" id="sizeOut" for="subtitleSize">30 像素</output></label>
+    <div class="sizebar"><input type="range" disabled id="subtitleSize" min="16" max="56" step="2" value="30" aria-label="固定字号"><button disabled id="resetSize" style="flex:none" title="恢复为 30 像素">恢复默认</button></div>
+  </section>
+  <details class="group" id="more" inert>
+    <summary>语言与听译设置<span id="assistFlag">自动听译</span></summary>
+    <label class="row"><span>原声语言</span><select id="spoken"></select></label>
+    <div class="subtle" id="languageHint" hidden>需要其他原声语言时，在听幕控制台勾选「多语言识别包」并启用。</div>
+    <label class="row"><span>字幕语言</span><select id="target"></select></label>
+    <label class="row"><span>预读慢时自动听译</span><input type="checkbox" id="assist" aria-describedby="assistNote"></label>
+    <div id="assistNote" class="subtle">仅在日译中时启用。在本机处理当前可见、正在播放且允许取音的视频。</div>
+  </details>
+  <section class="tools-section" id="exports" hidden>
+    <div class="buttons"><button id="srt" disabled>导出 SRT 字幕</button><button id="vtt" disabled>导出 VTT 字幕</button></div>
+    <div class="subtle" id="exportNote"></div>
+  </section>
+  <script src="labels.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

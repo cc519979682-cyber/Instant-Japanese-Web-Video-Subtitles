@@ -1,0 +1,12 @@
+yomi.json contains a subset of Japanese readings derived from JMdict and
+KANJIDIC2, maintained by the Electronic Dictionary Research and Development
+Group (EDRDG), and is distributed here under CC BY-SA 4.0.
+https://www.edrdg.org/edrdg/licence.html
+https://creativecommons.org/licenses/by-sa/4.0/
+Modified 2026-12-27 by extracting kana readings, joining Japanese spellings,
+removing non-reading fields and restricting to vocabulary items.
+Source files and SHA-256 digests:
+https://www.edrdg.org/pub/Nihongo/JMdict_e.gz
+592cfdfdd073630e2d01905291ae6f0ae53289c0946259418bb4229c5b7f8ec3
+https://www.edrdg.org/kanjidic/kanjidic2.xml.gz
+049f3117a8e3f03d06260e2c0ad9db3a4e29ee5b4e5bf16ed104de0dfad93afe
