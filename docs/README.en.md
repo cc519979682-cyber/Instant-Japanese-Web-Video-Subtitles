@@ -2,15 +2,19 @@
 
 Watch Japanese web videos with Simplified Chinese subtitles overlaid on the player. MimiCue runs speech recognition and translation locally on Windows. No cloud translation key is required.
 
-**[Download v2.0.1 for Windows x64](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.1/MimiCue-2.0.1-Setup-x64.exe)** · [Releases and checksums](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.1) · [中文说明](../README.md)
+**[Download v2.0.2 for Windows x64](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.2/MimiCue-2.0.2-Setup-x64.exe)** · [Releases and checksums](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.2) · [中文说明](../README.md)
 
 ![Chromium playing a local Japanese test clip with subtitles generated on the PC](playback.png)
 
-## Changes in 2.0.1
+## Changes in 2.0.2
 
-MimiCue compensates for a drop in speech volume on the copy sent to the recognizer. It also filters isolated breaths and coughs. A short preview may wait for the verb ending if a negative would change the meaning. For example, 「動かないで」 means “Don't move.” Balanced and Pro can check a disputed short line with a second recognizer.
+Live captions, pre-read subtitles and replays now use one fixed starting point by default. New words extend to the right. A rewrite of a partial line may wait up to 140 ms to reduce flicker. Confirmed corrections take effect immediately.
 
-**Upgrading from 2.0.0**　Close the control panel and tabs using subtitles, then install into the same folder. Reload MimiCue in `chrome://extensions/` or `edge://extensions/` and reopen the video. Verified models are reused. Version 2.0.1 keeps a separate subtitle cache, so the first replay may require fresh transcription.
+The media decoder retains more detail in quiet audio. Browser capture also handles stereo channels that would nearly cancel each other out. Model downloads and browser permissions are unchanged.
+
+On 480 held-out Japanese clips attenuated by 40–56 dB, Japanese character error rate fell from **8.48% to 7.07%**. On the original audio it went from 6.89% to 6.77%. A separate 256-clip regression set showed a small increase in errors on unmodified audio. These results cover Japanese transcription only. [Test conditions and results](TESTING.md)
+
+**Upgrading from 2.0.0 or 2.0.1**　Close the control panel and tabs using subtitles, then install into the same folder. Reload MimiCue in `chrome://extensions/` or `edge://extensions/` and reopen the video. Verified models are reused. Version 2.0.2 keeps a separate subtitle cache, so the first replay may require fresh transcription.
 
 ## Getting started
 
@@ -21,7 +25,7 @@ MimiCue compensates for a drop in speech volume on the copy sent to the recogniz
 
 ## Watching a video
 
-The default live mode keeps the first character in place as a phrase grows to the right. You can also show confirmed sentences only or center live text. Change the font size from 16 to 56 pixels. When you seek, the new position takes priority over older requests.
+The default display mode keeps the first character in place as a phrase grows to the right. You can also show confirmed sentences only or center live text. Change the font size from 16 to 56 pixels. When you seek, the new position takes priority over older requests.
 
 MimiCue tries to pre-read playable media and can switch to browser audio on supported pages. Click **极速听译** to capture audio from the current tab when available. DRM, site permissions, and some embedded players may prevent capture. Only process content you have permission to transcribe.
 

@@ -165,14 +165,18 @@ class AdaptiveSpeechVad(Vad):
         self._best = self._run = self._best_run = 0
 
     def probability(self, frame):
-        # Immediate attack, slow release (~0.8 s). At typical levels the
-        # detector still receives the exact original, unclipped samples.
+        # For dialogue recover smoothly from a loud syllable or breath
+        # in about 250 ms. A two-speed switch can miss the following words
+        # or bring up the noise floor abruptly. Other profiles are unchanged.
         peak = float(np.max(np.abs(frame)))
-        self._peak = max(peak, self._peak * .96)
-        self._recent = max(peak, self._recent * .49)
-        level = self._peak
-        if self._recent < .0032 and self._recent < .10 * self._peak:
-            level = self._recent
+        if self.boost == 128:
+            self._peak = level = max(peak, self._peak * .88)
+        else:
+            self._peak = max(peak, self._peak * .96)
+            self._recent = max(peak, self._recent * .49)
+            level = self._peak
+            if self._recent < .0032 and self._recent < .10 * self._peak:
+                level = self._recent
         if 1e-5 < level < .12:
             limit = 384 if self.boost == 128 and level < .001 else self.boost
             frame = frame * min(limit, .12 / level)

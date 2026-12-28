@@ -26,7 +26,9 @@ from ..translate import TranslationRequest
 from . import sources, cache, prefetch
 
 log = logging.getLogger(__name__)
-BYTES_PER_SECOND = 2 * SAMPLE_RATE
+BYTES_PER_SECOND = sources.SAMPLE_BYTES * SAMPLE_RATE
+_READ_BYTES = 8192 * sources.SAMPLE_BYTES
+_DRAIN_BYTES = 16384 * sources.SAMPLE_BYTES
 NO_WINDOW = sources._NO_WINDOW
 FAST_TIMEOUT = 16
 READ_AHEAD = 120.0
@@ -90,7 +92,7 @@ class Stream:
             if offset>.0005:
                 args+=["-ss",f"{offset:.5f}"]
             return args+["-t",f"{self.length:.4f}","-map","0:a:0","-vn","-sn","-dn",
-                         "-ac","1","-ar",str(SAMPLE_RATE),"-flush_packets","1","-f","s16le","pipe:1"]
+                         "-ac","1","-ar",str(SAMPLE_RATE),"-flush_packets","1","-f",sources.PCM_FORMAT,"pipe:1"]
         if self.source.url.startswith(("http://","https://")):
             args += ["-protocol_whitelist", "http,https,tcp,tls,crypto", "-rw_timeout", "10000000", "-reconnect", "1", "-reconnect_streamed", "1",
                      "-reconnect_delay_max", "2"]
@@ -107,7 +109,7 @@ class Stream:
             args += ["-ss", f"{self.start:.4f}"]
         args += ["-i", self.source.url, "-t", f"{self.length:.4f}", "-map", "0:a:0",
                  "-vn", "-sn", "-dn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-flush_packets",
-                 "1", "-f","s16le","pipe:1"]
+                 "1", "-f",sources.PCM_FORMAT,"pipe:1"]
         return args
 
     def _read(self):
@@ -126,7 +128,7 @@ class Stream:
             if feeder is not None:
                 feeder.attach(p.stdin)
             while not self.cancel.is_set():
-                block = p.stdout.read(16384)
+                block = p.stdout.read(_READ_BYTES)
                 if not block:
                     break
                 self.last = time.monotonic()
@@ -162,15 +164,15 @@ class Stream:
 
     def drain(self):
         data = bytearray(self.remainder)
-        while len(data) < 32768:
+        while len(data) < _DRAIN_BYTES:
             try:
                 data.extend(self.parts.get_nowait())
             except queue.Empty:
                 break
-        n = len(data) - len(data)%2
+        n = len(data) - len(data) % sources.SAMPLE_BYTES
         self.remainder = bytes(data[n:])
         self.received += n
-        return np.frombuffer(data, dtype="<i2", count=n//2).astype(np.float32) / 32768.
+        return sources.decoded_audio(data)
 
 class FastEngine:
     def prepare(self, sid, page, url, agent, target, spoken):

@@ -67,6 +67,7 @@ class _Utterance:
     #: pre-roll and the trailing silence that closes the utterance, so only
     #: this counter can decide whether there was enough real speech to keep.
     speech_samples: int = 0
+    since_strong: int = 0
     continued: bool = False
     last_partial_samples: int = 0
     carry_samples: int = 0
@@ -179,7 +180,17 @@ class Segmenter:
                 self._current = self._begin_utterance(frame_start_time + frame.size / SAMPLE_RATE)
             return events
 
-        self._current.add(frame, is_speech)
+        # Separate onset and continuation thresholds. Weak evidence can
+        # bridge the end of a Japanese phrase, never start one. Count time
+        # from a real onset so a steady background cannot keep it alive.
+        utt = self._current
+        utt.since_strong = 0 if is_speech else utt.since_strong + 1
+        if (not is_speech and getattr(self.vad_cfg, "adapt_quiet_ja", False)
+                and self.vad_cfg.threshold == .36
+                and utt.speech_samples >= 3 * FRAME_SAMPLES
+                and utt.since_strong <= 30 and prob >= .21):
+            is_speech = True
+        utt.add(frame, is_speech)
 
         if is_speech:
             self._silence_run = 0

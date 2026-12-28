@@ -31,7 +31,7 @@
     return k.replace(/[。.!…]+$/gu,"") || k;
   }
   function resetPlayback() {
-    shown.length=0;activeRow=null;manualLast=null;live=[];pass++;
+    shown.length=0;activeRow=null;manualLast=null;live=[];draftView=null;pass++;
   }
   function matches(row,kind,id,a,b) {
     if(row.kind===kind) {
@@ -53,17 +53,14 @@
       if(old.key!==key || !matches(old,kind,id,a,b)) continue;
       // Once it has left the screen the same occurrence cannot be opened
       // again by a late final, a reflowed track or a preview.
-      if(activeRow!==old){activeRow=null;return null;}
-      // Let the confirmed time interval take over without a fresh paint.
+      // A -> B -> A is a valid correction while one utterance has
+      // remained visible throughout. A real blank ends that run.
+      if(activeRow?.run!==old.run){activeRow=null;return null;}
+      activeRow=old;
       Object.assign(old,{kind,id,a,b,text});return cue;
     }
-    // A confirmed translation may revise the tail of the visible draft.
-    // Keep its geometry for the same speech interval. A new sentence or a
-    // deliberate seek always gets the normal centred, pre-translated layout.
-    const carryAnchor = !!(activeRow && activeRow.growing && kind==="track" &&
-        Math.min(activeRow.b,b)-Math.max(activeRow.a,a)>.04 &&
-        key.slice(0,2)===activeRow.key.slice(0,2));
-    activeRow={kind,id,a,b,text,key,growing:carryAnchor || kind==="assist" || kind==="preview"};
+    const run=activeRow && matches(activeRow,kind,id,a,b) ? activeRow.run : {};
+    activeRow={kind,id,a,b,text,key,run};
     shown.push(activeRow);
     if(shown.length>32)shown.shift();
     return cue;
@@ -111,7 +108,7 @@
   let status = {};
   let visible = true;
   let lastText = null, lastLayout = "";
-  let displayMode = "anchor";
+  let displayMode = "anchor", draftView = null;
   const modeOf = v => ["anchor", "final", "center"].includes(v) ? v : "anchor";
   let lastNotice = null;
   let host = null;
@@ -131,7 +128,10 @@
     displayMode=modeOf(p.displayMode);
   }).catch(()=>{});
   chrome.storage.onChanged.addListener((changes,area)=>{
-    if (area==="local" && changes.displayMode) displayMode=modeOf(changes.displayMode.newValue);
+    if (area==="local" && changes.displayMode) {
+      displayMode=modeOf(changes.displayMode.newValue);
+      draftView=null;
+    }
     if (area==="local" && changes.subtitleSize) sizePx=zh.size(changes.subtitleSize.newValue);
     if (area==="local" && changes.playerAssist?.newValue===false) {permit=false;recentLines.length=0;stopBridge();}
   });
@@ -187,7 +187,19 @@
       data.copyTo(mono,{planeIndex:0,format:"f32-planar"});
       if(channels>=2){
         data.copyTo(extra,{planeIndex:1,format:"f32-planar"});
-        for(let j=0;j<count;j++)mono[j]=(mono[j]+extra[j])*.5;
+        // Some stereo tracks carry the same voice with inverted polarity.
+        // Only bypass averaging if it would erase almost the whole block.
+        let power=0, sumPower=0;
+        if(channels===2 && count>=64) {
+          for(let j=0;j<count;j++) {
+            const l=mono[j],r=extra[j],sum=l+r;
+            power+=l*l+r*r;
+            sumPower+=sum*sum;
+          }
+        }
+        if(!power || sumPower>.01*power) {
+          for(let j=0;j<count;j++)mono[j]=(mono[j]+extra[j])*.5;
+        }
       }
       if (channels>2) {
         // Include the centre channel for ordinary surround mixes.
@@ -201,33 +213,31 @@
           acc+=mono[i]*span;
           phase+=span;left-=span;
           if(phase>=rate){
-              const sample=acc/rate;
-              const v=Math.round(sample*32768);
+            const sample=acc/rate;
+            const v=Math.round(sample*32768);
             phase=acc=0;
-              float[n]=sample;
-              peak=Math.max(peak,Math.abs(sample));
+            float[n]=sample;
+            peak=Math.max(peak,Math.abs(sample));
             pcm[n++]=Math.max(-32768,Math.min(32767,v));
-            if(v!==0) nonzero=true;
-            if(Math.abs(v)>4) audible=true;
+            // Inspect the original float before rounding a soft onset away.
+            if(Math.abs(sample)>=1/8388608) nonzero=true;
+            if(Math.abs(sample)>=1/32768) audible=true;
             if(n===pcm.length){
               n=0;
-                // Store a power-of-two scale only on quiet 32 ms packets.
-                // The local service reverses it before VAD and ASR. Never
-                // route this gain to the user's speakers.
-                const shift=peak>0 && peak<.03125?Math.min(8,Math.floor(Math.log2(.98/peak))):0;
-                peak=0;
+              // Preserve quiet 32 ms packets. The local service reverses
+              // this scale before VAD and ASR. Playback stays untouched.
+              const shift=peak>0 && peak<.03125?Math.min(8,Math.floor(Math.log2(.98/peak))):0;
+              peak=0;
               if(!audible){nonzero=false;continue;}
-              // Keep the VAD's full pause. Withhold only exact digital zeros
-              // after 1.536 s, never attenuate a quiet room or a soft voice.
               quiet=nonzero?0:quiet+1;
               nonzero=false;
               if(quiet>48) continue;
-                if(shift){
-                  const scale=32768*(1<<shift);
-                  for(let j=0;j<pcm.length;j++)pcm[j]=Math.round(float[j]*scale);
-                  packet[1024]=shift;
-                }
-                const bytes=shift?packet:packet.subarray(0,1024);
+              if(shift){
+                const scale=32768*(1<<shift);
+                for(let j=0;j<pcm.length;j++)pcm[j]=Math.round(float[j]*scale);
+                packet[1024]=shift;
+              }
+              const bytes=shift?packet:packet.subarray(0,1024);
               const audio=typeof bytes.toBase64==="function"?bytes.toBase64():btoa(String.fromCharCode(...bytes));
               if (session.clock) session.clock[session.written++ % CLOCK_SLOTS]=session.element.currentTime;
               port.postMessage({type:"player-pcm",serial:session.serial,epoch:session.epoch,audio});
@@ -392,12 +402,15 @@
   }
 
   function onLive(msg) {
-    if (msg.clear) { live = []; manualLast=null; return; }
+    if (msg.clear) { live = []; manualLast=null; draftView=null; return; }
     if (!msg.text) return;
     const now=Date.now(),key=keyOf(msg.text);
-    liveText();
+    expireLive();
     const entry = live.find((e) => e.id === msg.id);
-    if(manualLast && msg.id<manualLast.id && !entry)return;
+    // A late correction for an older slot must not remove a matching
+    // newer line in the duplicate filter below.
+    if(manualLast && msg.id<manualLast.id &&
+       (!entry || displayMode==="anchor" || manualLast.key===key))return;
     if(manualLast && msg.id===manualLast.id) {
       if(manualLast.final)return;
       if(manualLast.key===key) {
@@ -417,9 +430,45 @@
     live = live.slice(-LIVE_LINES);
   }
 
-  function liveText() {
+  function expireLive() {
     const now = Date.now();
     live = live.filter((e) => now - e.at < (e.final ? LIVE_HOLD_MS : 2400));
+  }
+
+  // Appending and confirming are immediate. Give an unstable revision of
+  // the *same* partial a short chance to settle. The deadline never slides
+  // with new packets. A correction of negation or a number cannot wait.
+  function draftText(id, text, final) {
+    if (displayMode !== "anchor" || final) {
+      draftView=null;
+      return text;
+    }
+    const prev=draftView;
+    if (prev?.id===id) {
+      if (prev.text===text) {
+        prev.deadline=0;
+        return text;
+      }
+      if (!text.startsWith(prev.text.replace(/[，。！？、…,!?]+$/u,"")) &&
+          prev.text.match(/[不没别无勿莫未\d]/gu)?.join("")===text.match(/[不没别无勿莫未\d]/gu)?.join("")) {
+        const now=performance.now();
+        if (!prev.deadline) prev.deadline=now+140;
+        if (now<prev.deadline) return prev.text;
+      }
+    }
+    draftView={id,text,deadline:0};
+    return text;
+  }
+
+  function liveText() {
+    expireLive();
+    if (displayMode === "anchor") {
+      // Never push a new sentence down to make room for the previous one,
+      // or redisplay that previous sentence when a newer draft expires.
+      const e=live[live.length-1];
+      if (!e || e.id!==manualLast?.id) return "";
+      return draftText("live/"+e.id,e.text,e.final);
+    }
     return live.filter(e => displayMode !== "final" || e.final).map(e => e.text).join("\n");
   }
 
@@ -586,10 +635,11 @@
         .line { display:block; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; text-wrap:balance; font:inherit; flex-shrink:0 }
         /* A centred, fixed-width reading area. Neither the first glyph nor
            the first baseline moves when a draft grows from one to two rows. */
-        .box.anchored { left:50%; right:auto; transform:translateX(-50%);
-               width:min(17em,92%); min-height:min(2.54em,86%); text-align:left;
+        .box.anchored { left:50%; right:auto; transform:translateX(-50%); direction:ltr;
+               width:min(17em,92%); min-height:min(var(--reserved,2.54em),86%); text-align:left;
                justify-content:flex-start; align-items:stretch; overflow-anchor:none; }
-        .anchored .line { text-wrap:wrap; line-break:anywhere; min-width:0; }
+        .anchored .line { text-wrap:wrap; line-break:anywhere; min-width:0; font-kerning:none;
+               font-variant-ligatures:none; text-align:left; }
         .notice { position: absolute; top: 3%; left: 2.5%; padding: 0.35em 0.75em;
                   border-radius: 1em; background: rgba(20,24,34,0.78); color: #dfe6f3;
                   font: 500 13px "Segoe UI", system-ui, sans-serif; display: none; }
@@ -602,6 +652,7 @@
   function cueAt(t) {
     const cached=inTrack(t);
     if (cached) {
+      draftView=null;
       // Retire drafts covered by a confirmed line even before the bridge
       // timer fires. Otherwise they return when this cue ends.
       if(preview && preview[0]<=t)preview=null;
@@ -609,13 +660,16 @@
       return selectLine(cached,"track");
     }
     const replay=recentAt(t);
-    if (replay) return selectLine(replay,"replay");
+    if (replay) {draftView=null;return selectLine(replay,"replay");}
     if (displayMode !== "final" && preview && t >= preview[0] && t < preview[1]) {
       if(overlay && overlay.at<=t+.08)overlay=null;
-      return selectLine(preview,"preview");
+      const text=draftText("preview/"+preview[0],preview[2],false);
+      return selectLine([preview[0],preview[1],text],"preview");
     }
-    if (overlay && tap && (displayMode !== "final" || overlay.final) && t>=overlay.at-.08 && t<overlay.until)
-      return selectLine([overlay.begin,overlay.until,overlay.text],"assist",overlay.token);
+    if (overlay && tap && (displayMode !== "final" || overlay.final) && t>=overlay.at-.08 && t<overlay.until) {
+      const text=draftText("assist/"+overlay.token,overlay.text,overlay.final);
+      return selectLine([overlay.begin,overlay.until,text],"assist",overlay.token);
+    }
     return selectLine(null);
   }
 
@@ -676,16 +730,23 @@
   function place(key,value){
     if (host.style.getPropertyValue(key)!==value) host.style.setProperty(key,value,"important");
   }
-  function paintLines(text, draft=false) {
-    // selectLine remembers a handoff from a growing draft to a timed cue.
-    const layout = displayMode === "anchor" && text && draft ? "anchored" : "centered";
+  function paintLines(text) {
+    // A track update, replay or seek must use the exact same origin as
+    // live speech, even if the translator corrected the entire sentence.
+    if (!text) draftView=null;
+    const layout = displayMode === "anchor" ? "anchored" : "centered";
     if (text !== lastText || lastLayout !== layout) {
       if (lastLayout !== layout) {
         box.className = layout === "anchored" ? "box anchored" : "box";
         lastLayout = layout;
       }
       // Keep stable lines in place while the active line is revised.
-      const lines=readableLines(text,status.state!=="live-on" && layout !== "anchored");
+      // A timed cue can include a balanced line break inserted by the
+      // pre-reader. In fixed mode let the same column wrap a growing CJK
+      // sentence. Preserve speaker markers and explicit non-CJK newlines.
+      const fixed=layout==="anchored";
+      const words=fixed ? text.replace(/([\u3400-\u9fff\u3040-\u30ff，。！？、…])\n(?=[\u3400-\u9fff\u3040-\u30ff])/gu,"$1") : text;
+      const lines=readableLines(words,status.state!=="live-on" && !fixed);
       while (box.childElementCount > lines.length) box.lastElementChild.remove();
       lines.forEach((line,index)=>{
         let span=box.children[index];
@@ -694,7 +755,10 @@
           span.className="line";
           box.appendChild(span);
         }
-        if (span.textContent!==line) span.textContent=line;
+        const node=span.firstChild;
+        if (node && line.startsWith(node.data)) {
+          if (line.length>node.length) node.appendData(line.slice(node.length));
+        } else if (span.textContent!==line) span.textContent=line;
       });
       lastText = text;
     }
@@ -722,6 +786,13 @@
     place("left",x+"px");place("top",y+"px");place("width",w+"px");place("height",h+"px");
     const fixed=Math.round(sizePx / siteZoom * 1000)/1000;
     if (fixed!==lastSize) {box.style.fontSize=fixed+"px";lastSize=fixed;}
+    // Reserve two rows for normal cues (up to 32 Chinese characters).
+    // Narrow players can require more. Base this only on player geometry,
+    // never on the current text or on how many letters have arrived.
+    const columns=Math.max(1,Math.floor(Math.min(17,w*.92/fixed)));
+    const rows=Math.min(Math.max(2,Math.ceil(32/columns)),Math.max(2,Math.floor(h*.65/(fixed*1.27))));
+    const reserve=(rows*1.27)+"em";
+    if (box.style.getPropertyValue("--reserved")!==reserve) box.style.setProperty("--reserved",reserve);
     const bottom=Math.round(h*.08)+"px";
     if(box.style.bottom!==bottom)box.style.bottom=bottom;
     let text;
@@ -731,8 +802,7 @@
       const cue = ad ? null : cueAt(video.currentTime);
       text = cue ? cue[2] : "";
     }
-    const draft = status.state === "live-on" || activeRow?.growing;
-    paintLines(text, draft);
+    paintLines(text);
     const message = ad ? "" : noticeText(!!text);
     if (message !== lastNotice) {
       notice.textContent = message;

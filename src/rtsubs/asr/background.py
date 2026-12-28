@@ -50,7 +50,20 @@ class NoiseProfile:
         i = int(len(self.valid) * quantile)
         noise = np.partition(self.valid, i, axis=0)[i]
         gain = self.local / (self.local + strength * noise + 1e-11)
-        frames = np.fft.irfft(self.spectrum * (.07 + .93 * gain) * _PRESENCE, n=_N)
+        return self._render(.07 + .93 * gain)
+
+    def contrast(self):
+        """Emphasize spectral peaks against nearby bins, not overall volume."""
+        power = self.local
+        # A moving mean over 13 bins (about 400 Hz). Use a private sum
+        # buffer rather than a 3D framing array on long phrases.
+        padded = np.pad(power, ((0, 0), (6, 6)), mode="edge")
+        sums = np.cumsum(np.pad(padded, ((0, 0), (1, 0))), axis=1)
+        near = (sums[:, 13:] - sums[:, :-13]) / 13
+        return self._render(.18 + 1.06 * power / (power + 2. * near + 1e-10))
+
+    def _render(self, gain):
+        frames = np.fft.irfft(self.spectrum * gain * _PRESENCE, n=_N)
         out = np.zeros(self.size + 2 * _N, dtype=np.float32)
         step = (_N + _HOP - 1) // _HOP
         # Only nonoverlapping windows are written in any one operation.
@@ -69,4 +82,35 @@ def profile(audio):
     except (ArithmeticError, ValueError, MemoryError):
         # The ordinary timing check remains available if the optional
         # noise estimator cannot be built.
+        return None
+
+
+def disputed_views(audio):
+    """Optional extra views of a disputed final with a changing noise floor.
+
+    Preserve sample positions. Only normalise the analysis copies. Clean
+    speech with a large dynamic range uses the usual timing shifts.
+    """
+    if audio.ndim != 1 or not 12800 <= audio.size <= 178000:
+        return None
+    try:
+        frames = audio[:audio.size // 320 * 320].reshape(-1, 320)
+        power = np.mean(frames * frames, axis=1)
+        active = power[power > power.max() * 1e-8]
+        if active.size < 20:
+            return None
+        low, mid, top = np.quantile(active, [.10, .50, .95])
+        if top < 1.6 * low or (top > 1585 * low and top > 10 * mid):
+            return None
+        bg = NoiseProfile(audio)
+        if len(bg.valid) < 15:
+            return None
+        views = (bg.variant(.10, 2.2), bg.variant(.24, 4.), bg.contrast())
+        for view in views:
+            peak = float(np.max(np.abs(view)))
+            if not np.isfinite(peak) or peak < .0001:
+                return None
+            view *= .94 / peak
+        return views
+    except (ArithmeticError, ValueError, MemoryError):
         return None

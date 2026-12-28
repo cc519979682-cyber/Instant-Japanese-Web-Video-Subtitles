@@ -9,7 +9,7 @@
 ```powershell
 git clone https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles.git
 Set-Location Instant-Japanese-Web-Video-Subtitles
-git switch --detach v2.0.1
+git switch --detach v2.0.2
 py -3.10 -m venv .venv
 $py = ".\.venv\Scripts\python.exe"
 & $py -m pip install -r requirements.lock
@@ -22,7 +22,7 @@ node tests/test_pcm.cjs
 
 可将环境变量 MAKENSIS 指向支持 Unicode 的 makensis.exe。否则构建器会查找系统 NSIS 或下载固定版本，验证 SHA-512 后用 tar 解压到 build。离线构建可以预先把通过校验的文件按 [bundle.json](../packaging/bundle.json) 的 name 放进 build\downloads。
 
-输出包括 `dist\MimiCue` 和 `dist\MimiCue-2.0.1-Setup-x64.exe`。重新构建会覆盖 dist\MimiCue，请勿在该目录存放自己的模型、配置或其他文件。安装包文件清单在构建时生成。
+输出包括 `dist\MimiCue` 和 `dist\MimiCue-2.0.2-Setup-x64.exe`。重新构建会覆盖 dist\MimiCue，请勿在该目录存放自己的模型、配置或其他文件。安装包文件清单在构建时生成。
 
 ## 运行源码
 
@@ -36,7 +36,7 @@ $env:PYTHONPATH = "$PWD\src"
 
 ## 浏览器像素测试
 
-Playwright 与打包环境分开安装。该测试注入字幕事件到真实渲染代码，测量第一字的坐标，不需要访问视频网站。
+Playwright 与打包环境分开安装。该测试注入字幕事件到真实渲染代码，测量首字与前后两帧共有前缀中每个字的坐标，不需要访问视频网站。输出的 `positions.json` 中，`handoff` 记录预读、确认、跳转和实时听译切换时的最大位移。
 
 ```powershell
 py -3.10 -m venv .browser-test

@@ -14,10 +14,21 @@ class Capture extends AudioWorkletProcessor {
     if (!input || !input.length) return true;
     const channels = input.length;
     const frames = input[0].length;
+    // Match the player's near-cancellation guard on the analysis copy.
+    let mix=channels;
+    if (channels===2 && frames>=64) {
+      let power=0, sumPower=0;
+      for (let i=0; i<frames; i++) {
+        const l=input[0][i], r=input[1][i], sum=l+r;
+        power+=l*l+r*r;
+        sumPower+=sum*sum;
+      }
+      if (power && sumPower<=.01*power) mix=1;
+    }
     for (let i = 0; i < frames; i++) {
       let sum = 0;
-      for (let c = 0; c < channels; c++) sum += input[c][i];
-      const v = Math.max(-1, Math.min(1, sum / channels));
+      for (let c = 0; c < mix; c++) sum += input[c][i];
+      const v = Math.max(-1, Math.min(1, sum / mix));
       if (this.quiet) {
         this.quiet[this.length] = v;
         this.peak = Math.max(this.peak, Math.abs(v));

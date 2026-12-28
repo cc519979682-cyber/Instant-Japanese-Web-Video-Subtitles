@@ -13,7 +13,7 @@ function section(k,a,b){
 }
 const sink=new Function('port','CLOCK_SLOTS',section('content','pcmSink','retryBridge')+'\nreturn pcmSink')
 const bridge=new Function('sessions','liveTabs','WebSocket',section('background',current?'playerPacket':'bridgeInput','onServiceMessage')+'\nreturn bridgeInput')
-function send(float, precise=true, rate=16000){
+function send(float, precise=true, rate=16000, right=null){
   let result=[]
   const ws={send(data){result.push(Buffer.from(data))},readyState:1,bufferedAmount:0}
   const state={permit:true,sid:1,tabId:3,video:{serial:8},bridge:{epoch:1,ws,running:true,queue:[],precise}}
@@ -21,16 +21,20 @@ function send(float, precise=true, rate=16000){
   const put=sink({postMessage(msg){relay(state,msg)}},768)({serial:8,epoch:1})
   for(let i=0;i<float.length;i+=960) {
     let chunk=float.subarray(i,i+960)
-    put({numberOfFrames:chunk.length,sampleRate:rate,numberOfChannels:1,copyTo(dst){dst.set(chunk)}})
+    put({numberOfFrames:chunk.length,sampleRate:rate,numberOfChannels:right?2:1,copyTo(dst,{planeIndex}){dst.set(planeIndex?right.subarray(i,i+960):chunk)}})
   }
   return result
 }
-function capture(x,precise){
+function capture(x,precise,right=null){
   let packets=[],cls
   const base=class {constructor(){this.port={postMessage(data){packets.push(Buffer.from(data))}}}}
   new Function('AudioWorkletProcessor','registerProcessor',read('capture-worklet'))(base,(_,C)=>cls=C)
   const unit=new cls({processorOptions:{precise}})
-  for(let i=0;i<x.length;i+=128)unit.process([[x.subarray(i,i+128)]])
+  for(let i=0;i<x.length;i+=128){
+    const group=[x.subarray(i,i+128)]
+    if(right)group.push(right.subarray(i,i+128))
+    unit.process([group])
+  }
   return packets
 }
 function unpack(packet){
@@ -55,6 +59,23 @@ assert.equal(capture(soft,false)[0].length,1024)
 assert.equal(send(loud)[0].length,1024)
 assert.equal(capture(loud,true)[0].length,1024)
 assert.equal(send(new Float32Array(16384)).length,0)
+const faint=Float32Array.from(soft,x=>x/36)
+assert.deepEqual(send(faint),capture(faint,true))
+assert.equal(send(faint).length,12)
+const inverted=Float32Array.from(soft,x=>-x)
+const zeros=new Float32Array(soft.length)
+const half=Float32Array.from(soft,x=>x*.5)
+for(const mix of [(a,b)=>send(a,true,16000,b),(a,b)=>capture(a,true,b)]){
+  assert.deepEqual(mix(soft,soft),mix(soft))
+  assert.deepEqual(mix(soft,inverted),mix(soft))
+  assert.deepEqual(mix(soft,zeros),mix(half))
+  assert.deepEqual(mix(soft,Float32Array.from(soft,x=>-x*.5)),mix(Float32Array.from(soft,x=>x*.25)))
+}
+const veryQuiet=Float32Array.from({length:512*56},(_,i)=>Math.sin(i*.1)/300000)
+assert.equal(send(veryQuiet).length,0)
+const tail=new Float32Array(soft.length+veryQuiet.length)
+tail.set(soft);tail.set(veryQuiet,soft.length)
+assert.equal(send(tail).length,68)
 for(const rate of [44100,48000]){
   const stream=Float32Array.from({length:rate*2},(_,i)=>.004*Math.sin(i*.023))
   assert.equal(send(stream,true,rate).length,62)

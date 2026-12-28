@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 import unicodedata
 import numpy as np
-from .background import profile
+from .background import disputed_views, profile
 
 _STOP = re.compile(r"[。！？!?]+")
 
@@ -61,20 +61,25 @@ def recognize(model, audio, offset, final, *, refine_disagreement=False):
     if not a and audio.size < 8000:
         return first, offset
     # Keep the first draft single-pass and preserve the existing alignment
-    # checks on quiet recordings. Only steady noise calls for a second view
-    # of the spectrum. Limit both policies to the same five-prediction budget.
+    # checks on quiet recordings. Limit all policies to five predictions.
+    # Only a steady noise floor can change the second pass.
     bg = profile(audio) if refine_disagreement else None
     second_shift = 0 if bg else 640
     second = model.decode(bg.variant(.25, 5.) if bg else np.pad(audio, (640, 640)))
     b = normalize(second["text"])
     if a == b:
         return first, offset
-    third = model.decode(bg.variant(.10, 2.2) if bg else np.pad(audio, (320, 2880)))
+    views = disputed_views(audio) if refine_disagreement and bg is None else None
+    if views:
+        third = model.decode(np.pad(views[0], (640, 640)))
+    else:
+        third = model.decode(bg.variant(.10, 2.2) if bg else np.pad(audio, (320, 2880)))
     c = normalize(third["text"])
     if refine_disagreement:
         # Only uncertain finals reach this branch. Compare whole readings,
         # preserving the winning time base, punctuation and word order.
-        fourth = model.decode(bg.variant(.35, 12.) if bg else np.pad(audio, (960, 1600)))
+        fourth = model.decode(bg.variant(.35, 12.) if bg else
+                              np.pad(views[1] if views else audio, (960, 1600)))
         d = normalize(fourth["text"])
         # A strict majority (3 of 5) after the fourth pass cannot be
         # overturned by a fifth. The first two have already disagreed.
@@ -87,8 +92,9 @@ def recognize(model, audio, offset, final, *, refine_disagreement=False):
             fifth = model.decode(np.pad(audio, (640, 640)))
             options = ((first, 0), (second, 0), (third, 0), (fourth, 0), (fifth, 640))
         else:
-            fifth = model.decode(np.pad(audio, (160, 2400)))
-            options = ((first, 0), (second, 640), (third, 320), (fourth, 960), (fifth, 160))
+            fifth = model.decode(np.pad(views[2] if views else audio, (160, 2400)))
+            options = ((first, 0), (second, 640), (third, 640 if views else 320),
+                       (fourth, 960), (fifth, 160))
         texts = (a, b, c, d, normalize(fifth["text"]))
         total = [0] * len(texts)
         for i, text in enumerate(texts):

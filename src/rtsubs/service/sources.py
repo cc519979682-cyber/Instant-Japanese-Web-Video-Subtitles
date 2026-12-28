@@ -355,6 +355,22 @@ def _from_site(page_url: str, duration: float) -> MediaSource | None:
     )
 
 
+# Keep decoder precision until after gain adjustment. At very low levels a
+# 16-bit pipe can round entire consonants to zero before VAD sees them.
+PCM_FORMAT = "f32le"
+_PCM_DTYPE = np.dtype("<f4")
+SAMPLE_BYTES = _PCM_DTYPE.itemsize
+
+
+def decoded_audio(data: bytes | bytearray) -> np.ndarray:
+    """Read complete FFmpeg samples. Stream callers retain incomplete bytes."""
+    x = np.frombuffer(data, dtype=_PCM_DTYPE, count=len(data) // SAMPLE_BYTES)
+    # Clipping also allocates a private, writable output for VAD and ASR.
+    y = np.clip(x, -1., 1.)
+    y[~np.isfinite(x)] = 0.
+    return y
+
+
 def decode_range(
     source: MediaSource, start: float, seconds: float, ffmpeg: str | None = None
 ) -> np.ndarray:
@@ -371,7 +387,7 @@ def decode_range(
         cmd += list(_lenient_hls_options(exe))
     # -ss before -i seeks in the container (fast: HTTP ranges, playlist index).
     cmd += ["-ss", f"{max(0.0, start):.3f}", "-i", source.url, "-t", f"{seconds:.3f}",
-            "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", "s16le", "-"]
+            "-vn", "-ac", "1", "-ar", str(SAMPLE_RATE), "-f", PCM_FORMAT, "-"]
     try:
         result = subprocess.run(
             cmd, capture_output=True, timeout=max(90.0, seconds * 3), creationflags=_NO_WINDOW
@@ -381,5 +397,4 @@ def decode_range(
     if result.returncode != 0 and not result.stdout:
         lines = result.stderr.decode("utf-8", "replace").strip().splitlines()
         raise SourceError("ffmpeg could not read the video stream")
-    pcm = np.frombuffer(result.stdout[: len(result.stdout) // 2 * 2], dtype="<i2")
-    return pcm.astype(np.float32) / 32768.0
+    return decoded_audio(result.stdout)

@@ -88,11 +88,60 @@ check('final mode still reveals matching confirmation',["",A],({bridge,cap,input
 check('instant switch to centred mode',[A,'box anchored',A,'box'],({manual,live,input:i,setMode,layout})=>{
   manual();return [i(1,()=>live(1,A)),layout(),i(1.1,()=>setMode('center')),layout()]
 })
-check('keep draft anchor across handoff, centre next sentence',['我们','box anchored',A,'box anchored',B,'box'],({pre,track,input:i,layout,show})=>{
+check('keep anchor across handoff and next sentence',['我们','box anchored',A,'box anchored',B,'box anchored'],({pre,track,input:i,layout,show})=>{
   return [i(1,()=>pre([.7,3,'我们'])),layout(),i(1.4,()=>track([.7,3,A],[3.2,5,B])),layout(),show(3.3),layout()]
 })
-check('new pre-read after seek is centred',[A,'box anchored',A,'box'],({pre,track,input:i,seek,layout})=>{
+check('new pre-read after seek is anchored',[A,'box anchored',A,'box anchored'],({pre,track,input:i,seek,layout})=>{
   const first=i(1,()=>pre([.5,3,A])),a=layout();track([5,8,A]);return[first,a,seek(6),layout()]
+})
+check('first track and corrected prefix keep the same origin',[A,'box anchored',B,'box anchored'],({input:i,track,layout})=>{
+  return [i(1,()=>track([1,3,A])),layout(),i(1.2,()=>track([1,3,B])),layout()]
+})
+check('release immediately uses the same anchor',[A,B,'box anchored'],({input:i,instant,track,layout})=>{
+  return [i(1,()=>track([1,2,A],[5,7,B])),instant(6,'pointerup'),layout()]
+})
+check('CJK confirmation does not reflow earlier words',['明天早上一起','明天早上一起出发。'],({input:i,pre,track})=>{
+  return [i(1,()=>pre([1,4,'明天早上一起'])),i(1.2,()=>track([1,4,'明天早上\n一起出发。']))]
+})
+check('distinct speaker lines keep breaks', ['- 一起吗？\n- 好。'],({input:i,track})=>[i(1,()=>track([1,4,'- 一起吗？\n- 好。']))])
+check('immediate extension and transient rewrite',['明天','明天早上','明天早上','明天早上一起'],({input:i,manual,live})=>{
+  manual();return [i(1,()=>live(1,'明天')),i(1.04,()=>live(1,'明天早上')),i(1.08,()=>live(1,'今天早上')),i(1.14,()=>live(1,'明天早上一起'))]
+})
+check('revision settles even without another packet',[A,A,B],({input:i,show,manual,live})=>{
+  manual();return [i(1,()=>live(1,A)),i(1.1,()=>live(1,B)),show(1.26)]
+})
+check('assist revision never delays official correction',[A,A,B],({input:i,bridge,cap})=>{
+  bridge();return [i(1,()=>cap(1,A)),i(1.1,()=>cap(1,B)),i(1.13,()=>cap(1,B,true))]
+})
+check('live negation and amounts bypass hold',['去','别去','别去3号门','别去2号门'],({input:i,manual,live})=>{
+  manual();return ['去','别去','别去3号门','别去2号门'].map((s,n)=>i(1+n*.03,()=>live(1,s)))
+})
+check('old line cannot move or replace a newer draft',[A,B,B,''],({input:i,manual,live,show})=>{
+  manual();return [i(1,()=>live(1,A,true)),i(1.1,()=>live(2,B)),i(1.2,()=>live(1,D,true)),show(3.6)]
+})
+check('new id and clear bypass pending rewrite',[A,A,B,A],({input:i,manual,live,msg})=>{
+  manual();return [i(1,()=>live(1,A)),i(1.1,()=>live(1,B)),i(1.13,()=>live(2,B)),i(1.16,()=>{msg('live',{clear:true});live(2,A)})]
+})
+check('centred mode keeps both live rows',[A,A+'\n'+B],({manual,input:i,setMode,live})=>{
+  setMode('center');manual();return [i(1,()=>live(1,A,true)),i(1.2,()=>live(2,B))]
+})
+check('assist can confirm the original wording while still visible',[A,A,B,A],({input:i,show,bridge,cap})=>{
+  bridge();return [i(1,()=>cap(1,A)),i(1.12,()=>cap(1,B)),show(1.3),i(1.5,()=>cap(1,A,true))]
+})
+check('timed correction can return to the first wording',[A,B,A],({input:i,track})=>{
+  return [i(1,()=>track([1,4,A])),i(1.2,()=>track([1,4,B])),i(1.5,()=>track([1,4,A]))]
+})
+check('revision after a real blank cannot reopen an old occurrence',[A,B,'',''],({input:i,show,track})=>{
+  return [i(1,()=>track([1,2,A])),i(1.1,()=>track([1,2,B])),show(2.2),i(2.3,()=>track([1,3,A]))]
+})
+check('gap ends a correction run even if other words appear after it',[A,'',B,''],({input:i,show,track})=>{
+  return [i(1,()=>track([1,2,A])),show(2.1),i(2.2,()=>track([1,4,B])),i(2.4,()=>track([1,4,A]))]
+})
+check('late final cannot erase identical words in a newer slot',[A,B,B,B],({input:i,manual,live})=>{
+  manual();return [i(1,()=>live(1,A)),i(1.12,()=>live(2,B)),i(1.2,()=>live(1,B,true)),i(1.35,()=>live(2,B,true))]
+})
+check('older rewrite cannot change the currently anchored id',[A,B,B],({input:i,manual,live})=>{
+  manual();return [i(1,()=>live(1,A)),i(1.12,()=>live(2,B)),i(1.2,()=>live(1,D,true))]
 })
 let result={passed:tests.filter(t=>t.ok).length,total:tests.length,tests}
 if(process.argv[3])fs.writeFileSync(process.argv[3],JSON.stringify(result,null,1))

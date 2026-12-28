@@ -107,7 +107,7 @@ class Service:
             if cfg.asr.backend == "reazon-ja":
                 from ..lite import warm_recognizer
                 from . import cache
-                cache.CACHE_DIR = cache.DATA_ROOT / "cache" / ("v201-" + cfg.translate.model + "-" + profile_tier())
+                cache.CACHE_DIR = cache.DATA_ROOT / "cache" / ("v202-" + cfg.translate.model + "-" + profile_tier())
                 warm_recognizer()
                 log.info("Japanese fusion mode, Haas-ja + %s", cfg.translate.model)
             if requested or cfg.asr.backend == "reazon-ja":

@@ -68,6 +68,73 @@ def run(path, mode, width=960, size=30, screenshots=None):
     return record
 
 
+# Track changes and provisional messages feed the real overlay. Compare the
+# rectangle of EVERY retained character, including the row-break boundary.
+MEASURE = """() => {
+    const line=overlay.querySelector(".line");
+    if (!line?.firstChild) return null;
+    const node=line.firstChild;
+    const r=new Range(), points=[];
+    for(let i=0;i<node.length;i++){
+        r.setStart(node,i); r.setEnd(node,i+1);
+        const g=r.getBoundingClientRect();
+        points.push([g.left,g.top,g.right,g.bottom]);
+    }
+    return {points, text:node.data, font:getComputedStyle(line).fontSize};
+}"""
+
+
+def handoff(path, width=960, size=30):
+    height=max(310,int(width*9/16))
+    page=browser.new_page(viewport=dict(width=width,height=height))
+    errors=[]
+    page.on("pageerror",lambda err:errors.append(str(err)))
+    try:
+        page.set_content(FIXTURE)
+        page.evaluate(STUB)
+        for name in ("labels.js","content.js"):
+            page.add_script_tag(path=path/name)
+        page.wait_for_function("window.receive && window.overlay")
+        page.evaluate("s=>prefs({subtitleSize:{newValue:s}},'local')",size)
+        phrase="明天早上我们一起去车站接从大阪回来的朋友然后再去附近的餐厅吃饭吧"
+        assert len(phrase)==32
+        rows=[]
+        def capture(expected):
+            page.wait_for_function("s=>overlay.querySelector('.line')?.textContent===s",arg=expected,timeout=3000)
+            row=page.evaluate(MEASURE)
+            assert row['font']==f'{size}px',row
+            assert all(0<=x<X<=width+1 and 0<=y<Y<=height+1 for x,y,X,Y in row['points']),row
+            rows.append(row)
+        for n in (2,7,12,16,17,18,25):
+            page.evaluate("s=>receive({type:'preview',cues:[[1,4,s]]})",phrase[:n])
+            capture(phrase[:n])
+            if n==2:
+                page.evaluate("()=>{window.originalNode=overlay.querySelector('.line').firstChild}")
+            else:
+                assert page.evaluate("()=>window.originalNode===overlay.querySelector('.line').firstChild")
+        # A balanced line break in a timed track must not re-wrap a prefix.
+        page.evaluate("s=>receive({type:'cues',cues:[[1,4,s],[6,9,'再见。']]})",phrase[:16]+"\n"+phrase[16:])
+        capture(phrase)
+        page.evaluate("()=>{const v=document.querySelector('video');v.currentTime=6.5;v.dispatchEvent(new Event('seeking'))}")
+        capture("再见。")
+        page.evaluate("()=>receive({type:'status',status:{state:'live-on'}})")
+        for i,s in enumerate(("我们先走。","明天","明天早上","明天早上一起出发。")):
+            page.evaluate("([s,id,final])=>receive({type:'live',id,text:s,final})",[s,min(i+1,2),i in (0,3)])
+            capture(s)
+        origin=rows[0]["points"][0]
+        drift=[abs(r["points"][0][axis]-origin[axis]) for r in rows for axis in (0,1)]
+        for a,b in zip(rows,rows[1:]):
+            for ca,cb,pa,pb in zip(a['text'],b['text'],a['points'],b['points']):
+                if ca!=cb:
+                    break
+                drift.extend(abs(p-q) for p,q in zip(pa,pb))
+        assert not errors,errors
+        assert max(drift)<0.5,(width,max(drift))
+        return dict(width=width,size=size,frames=len(rows),max_drift_px=max(drift))
+    finally:
+        page.close()
+
+
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
     parser.add_argument("--extension",type=Path,default=ROOT/"extension")
@@ -94,6 +161,8 @@ if __name__=="__main__":
         for width, size in [(400,22),(700,34),(1440,48)]:
             rows=run(args.extension,"anchor",width,size)
             assert all(row["x"]>=0 and abs(row["x"]-rows[0]["x"])<.5 for row in rows)
+        positions["handoff"]=[handoff(args.extension,w,f) for w,f in ((400,22),(700,34),(960,30),(1440,48),(1920,56))]
+        print("Track, seek, live, confirmed text",positions["handoff"])
         if args.screens:
             (args.screens/"positions.json").write_text(json.dumps(positions,ensure_ascii=False,indent=2),encoding="utf8")
         browser.close()
