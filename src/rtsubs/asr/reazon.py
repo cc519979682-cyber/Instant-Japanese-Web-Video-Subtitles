@@ -9,6 +9,7 @@ import threading
 import time
 import numpy as np
 from .base import AsrBackend, Transcript
+from .nonverbal import sound_only
 from ..lite import ASR_DIR, WEIGHTS
 
 log = logging.getLogger(__name__)
@@ -39,7 +40,7 @@ def recognizer():
 
 
 def warm_opening():
-    """The small CPU recognizer is for live openings only, never video pre-read."""
+    """Prepare the small CPU model for early drafts and brief final checks."""
     global _pending
     if _recognizer is not None:
         return
@@ -183,6 +184,7 @@ class ReazonAsr(AsrBackend):
         haas.prewarm()
         haas._done.wait(30.)
         if haas.accelerated():
+            warm_opening()
             return True, "Haas-ja 1.0 Q5, " + getattr(haas._model, "device", "auto")
         recognizer()
         return True, "ReazonSpeech K2, CPU"
@@ -191,8 +193,8 @@ class ReazonAsr(AsrBackend):
         from . import haas
         reading = haas.read(audio, final=True, previous=previous, carry=carry)
         if reading is None:
-            return list(_parts(audio, True))
-        return reading.pieces(audio.size)
+            return [(t, s) for t, s in _parts(audio, True) if not sound_only(s)]
+        return [(t, s) for t, s in reading.pieces(audio.size) if not sound_only(s)]
 
     def live_draft(self, segment, draft):
         from . import haas
@@ -214,7 +216,8 @@ class ReazonAsr(AsrBackend):
                 text = ""
             elif text and draft.uid == segment.utterance_id:
                 draft.visible = word
-            return Transcript(text=text, language="Japanese", latency=time.perf_counter()-started)
+            return Transcript(text="" if sound_only(text) else text, language="Japanese",
+                              latency=time.perf_counter()-started)
         future = None
         if (haas.accelerated() and segment.duration < 1.9 and
                 (draft.uid != segment.utterance_id or not draft.visible)):
@@ -226,7 +229,7 @@ class ReazonAsr(AsrBackend):
             candidate, scores = "", []
             if future is not None:
                 try:
-                    budget = max(0., .046 - (time.perf_counter() - started))
+                    budget = max(0., min(.009, .033 - (time.perf_counter() - started)))
                     candidate, scores = future.result(timeout=budget)
                 except Exception:
                     # A late cross-check cannot block or erase a Vulkan result.
@@ -234,7 +237,8 @@ class ReazonAsr(AsrBackend):
             text = draft.flow(segment.utterance_id, reading.text,
                               segment.duration, segment.trailing_quiet_ms,
                               candidate, scores)
-            return Transcript(text=text, language="Japanese", latency=time.perf_counter()-started)
+            return Transcript(text="" if sound_only(text) else text, language="Japanese",
+                              latency=time.perf_counter()-started)
         quick, probs = "", []
         if reading is None or segment.duration < 1.85:
             if segment.trailing_quiet_ms >= 160 and segment.duration <= 2.4:
@@ -244,7 +248,8 @@ class ReazonAsr(AsrBackend):
                             None if reading is None else reading.text,
                             [] if reading is None else reading.probs,
                             segment.duration, segment.trailing_quiet_ms)
-        return Transcript(text=text, language="Japanese", latency=time.perf_counter()-started)
+        return Transcript(text="" if sound_only(text) else text, language="Japanese",
+                          latency=time.perf_counter()-started)
 
     def finish_live(self, segment):
         try:
@@ -272,6 +277,8 @@ class ReazonAsr(AsrBackend):
             text = _decode(audio, scores)
         else:
             text = "".join(t for _, t in _parts(audio, not partial))
+        if sound_only(text):
+            text, scores = "", []
         out = Transcript(text=text, language="Japanese", latency=time.perf_counter()-start)
         out.token_probs = scores
         return out

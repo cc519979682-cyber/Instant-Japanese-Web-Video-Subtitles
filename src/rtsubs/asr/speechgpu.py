@@ -113,8 +113,13 @@ class SpeechGpu:
         try:
             self._proc.wait(timeout=.45)
         except subprocess.TimeoutExpired:
-            self._proc.kill()
-            self._proc.wait(timeout=1.5)
+            try:
+                self._proc.kill()
+                self._proc.wait(timeout=.45)
+            except (OSError, subprocess.TimeoutExpired):
+                # A stalled driver can defer process exit. Still release our
+                # kill-on-close job and let the caller select the CPU path.
+                log.warning("GPU worker did not exit promptly, releasing job")
         thread = getattr(self, "_thread", None)
         if thread is not None:
             thread.join(timeout=.25)

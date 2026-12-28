@@ -117,6 +117,8 @@ class Session:
     measures: set[str] = field(default_factory=set)
     clock: float = field(default_factory=time.monotonic)
     seek_priority: float = 0.0
+    context_epoch: int = 0
+    context_key: str | None = None
 
     # -- coverage ---------------------------------------------------------
     def covered_until(self, t: float) -> float:
@@ -318,6 +320,8 @@ class Engine(FastEngine):
                     self._wake()
             session.touched = time.monotonic()
             if moved:
+                session.context_epoch += 1
+                session.context_key = None
                 self._status(session)
                 self._wake()
 
@@ -325,6 +329,9 @@ class Engine(FastEngine):
         session = self.sessions.get(sid)
         if session is None:
             return
+        if (target and target != session.target) or (spoken is not None and spoken != session.spoken):
+            session.context_epoch += 1
+            session.context_key = None
         if target and target != session.target:
             session.target = target
             self._send(sid, {"type": "cues", "language": target, "cues": session.cues()})
@@ -660,13 +667,20 @@ class Engine(FastEngine):
                 done[sent.key] = sent.text
                 continue
             before = [s for s in session.sentences if s.start < sent.start and s.key in done]
-            history = tuple((s.text, done[s.key]) for s in before[-self.cfg.translate.history_turns:])
+            turns = self.cfg.translate.history_turns
+            history = tuple((s.text, done[s.key]) for s in before[-turns:]) if turns > 0 else ()
+            epoch = session.context_epoch
+            adjacent = (bool(history) and before[-1].key == session.context_key
+                        and before[-1].language == "Japanese"
+                        and -.36 <= sent.start - before[-1].end <= 3.0)
             try:
                 result = self._translator.translate(TranslationRequest(
                     text=sent.text, source_language=sent.language,
-                    target_language=target, history=history, is_final=True,
+                    target_language=target, history=history, is_final=True, adjacent=adjacent,
                 ))
-                done[sent.key] = result.text or sent.text
+                done[sent.key] = result.text if result.skipped else (result.text or sent.text)
+                if epoch == session.context_epoch:
+                    session.context_key = sent.key if result.text and not result.skipped else None
             except Exception as exc:  # noqa: BLE001 - keep the transcript instead
                 log.warning("translation failed, showing the transcript: %s", exc)
                 done[sent.key] = sent.text

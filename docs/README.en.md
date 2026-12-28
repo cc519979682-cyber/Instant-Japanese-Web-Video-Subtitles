@@ -2,9 +2,15 @@
 
 Watch Japanese web videos with Simplified Chinese subtitles overlaid on the player. MimiCue runs speech recognition and translation locally on Windows. No cloud translation key is required.
 
-**[Download v2.0.0 for Windows x64](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.0/MimiCue-2.0.0-Setup-x64.exe)** · [Releases and checksums](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.0) · [中文说明](../README.md)
+**[Download v2.0.1 for Windows x64](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.1/MimiCue-2.0.1-Setup-x64.exe)** · [Releases and checksums](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.1) · [中文说明](../README.md)
 
 ![Chromium playing a local Japanese test clip with subtitles generated on the PC](playback.png)
+
+## Changes in 2.0.1
+
+MimiCue compensates for a drop in speech volume on the copy sent to the recognizer. It also filters isolated breaths and coughs. A short preview may wait for the verb ending if a negative would change the meaning. For example, 「動かないで」 means “Don't move.” Balanced and Pro can check a disputed short line with a second recognizer.
+
+**Upgrading from 2.0.0**　Close the control panel and tabs using subtitles, then install into the same folder. Reload MimiCue in `chrome://extensions/` or `edge://extensions/` and reopen the video. Verified models are reused. Version 2.0.1 keeps a separate subtitle cache, so the first replay may require fresh transcription.
 
 ## Getting started
 

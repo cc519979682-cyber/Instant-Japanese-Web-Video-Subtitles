@@ -20,6 +20,8 @@ _model = None
 _loading = False
 _failed = False
 _done = threading.Event()
+_stopping = threading.Event()
+_retry_after = 0.0
 _STOP = re.compile(r"[。！？!?]+")
 _TEXT = re.compile(r"[\wぁ-んァ-ヶ一-龥]", re.UNICODE)
 
@@ -79,8 +81,49 @@ def accelerated():
     return isinstance(_model, SpeechGpu) and not _failed
 
 
+def _revive(stale):
+    """One fresh worker after a lost device, without blocking the live K2 path."""
+    global _model
+    fresh = None
+    try:
+        stale.close()
+        if _stopping.is_set():
+            return
+        opts = {"device": stale.device} if hasattr(stale, "device") else {}
+        fresh = SpeechGpu(**opts)
+        fresh.decode(np.zeros(24000, np.float32))
+        with _run:
+            if _model is None and not _failed and not _stopping.is_set():
+                _model, fresh = fresh, None
+                log.info("Restored Japanese speech worker")
+    except Exception as exc:
+        log.warning("Speech recovery unavailable (%s), using local K2", type(exc).__name__)
+    finally:
+        if fresh is not None:
+            fresh.close()
+
+
+def _recover(exc):
+    # Called under _run. Keep the normal CPU fallback after repeated failures.
+    global _model, _retry_after
+    now = time.monotonic()
+    if (not isinstance(exc, (OSError, TimeoutError, RuntimeError)) or _stopping.is_set()
+            or now < _retry_after or not isinstance(_model, SpeechGpu)):
+        return False
+    stale, _model = _model, None
+    _retry_after = now + 60
+    try:
+        threading.Thread(target=_revive, args=(stale,), name="rtsubs-recover", daemon=True).start()
+    except RuntimeError:
+        _model = stale
+        return False
+    log.warning("Lost speech worker (%s), local K2 during recovery", type(exc).__name__)
+    return True
+
+
 def shutdown():
     global _model
+    _stopping.set()
     with _run:
         if isinstance(_model, SpeechGpu):
             _model.close()
@@ -105,6 +148,8 @@ def prepare(audio):
     peak = float(np.max(np.abs(x)))
     if peak < 1e-4:
         return None, 0
+    from ..audio.quiet import lift_quiet_phrases
+    x = lift_quiet_phrases(x)
     frame, padding = 320, 2560
     v = x[:x.size // frame * frame].reshape(-1, frame)
     power = np.mean(v * v, axis=1)
@@ -122,7 +167,8 @@ def prepare(audio):
 
 def _reading(result, offset, *, refine=False):
     text = result.text.strip()
-    if not _TEXT.search(text):
+    from .nonverbal import sound_only
+    if not _TEXT.search(text) or sound_only(text):
         return Reading("", [], [])
     tokens, stamps = list(result.tokens), list(result.timestamps)
     probs, cut_times = [], []
@@ -166,15 +212,31 @@ def read(audio, *, final, window=None, uid=None, carry=0, previous=""):
             from .alignment import recognize, cuts_for
             try:
                 engine = window.begin(uid, _model) if window is not None else _model
+                pending = None
+                if final and not carry and not previous and x.size <= 38400 and audio.size <= 57600:
+                    from . import brief
+                    pending = brief.begin(audio)
                 data, off = recognize(engine, x, offset, final, refine_disagreement=final)
+                if pending is not None:
+                    try:
+                        data = brief.check(engine, x, pending, data)
+                    except (TimeoutError, RuntimeError):
+                        # A timed-out worker has stale data in its pipe.
+                        raise
+                    except Exception as exc:
+                        # Optional second opinion, never a GPU health check.
+                        log.debug("brief check skipped: %s", type(exc).__name__)
                 if carry and previous:
                     from .alignment import strip_carried_words
                     data = strip_carried_words(data, off, previous, carry)
                 text = data["text"].strip()
-                if not _TEXT.search(text):
+                from .nonverbal import sound_only
+                if not _TEXT.search(text) or sound_only(text):
                     return Reading("", [], [], True)
                 return Reading(text, [], cuts_for(data, off), True)
             except Exception as exc:
+                if _recover(exc):
+                    return None
                 log.warning("Haas stopped (%s), retry with ReazonSpeech", type(exc).__name__)
                 _model.close()
                 _model = None

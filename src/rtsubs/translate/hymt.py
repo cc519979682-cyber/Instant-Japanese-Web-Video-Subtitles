@@ -7,6 +7,7 @@ from dataclasses import replace
 
 from .llm import LlmTranslator
 from .base import Translation
+from .colloquial import contextual, pending_intent, phrase
 from .simplify import simplified
 
 _OTHER_SCRIPT = re.compile(r"[ぁ-ゖァ-ヺｦ-ﾝ가-힣ㄱ-ㆎᄀ-ᇿ]")
@@ -53,13 +54,13 @@ class HyTranslator(LlmTranslator):
         super().close()
 
     def translate(self, request):
-        # This prompt has no history. Cache only exact, deterministic local
-        # Japanese-to-Chinese requests. Finals and tentative lines stay separate.
+        # Key the one-bit sense explicitly. Do not cache the previous utterance.
+        # Keep final and tentative lines separate.
         if (request.source_language != "Japanese" or request.target_language != "Chinese"
                 or self.cfg.temperature != 0 or not 0 < len(request.text) <= 192):
             return self._translate(request)
         t = time.perf_counter()
-        key = (self.cfg.model, self.cfg.max_tokens, request.text, request.is_final)
+        key = (self.cfg.model, self.cfg.max_tokens, request.text, request.is_final, contextual(request))
         with self._recent_lock:
             cached = self._recent.get(key)
             if cached is not None and t - cached[0] < 300:
@@ -78,6 +79,17 @@ class HyTranslator(LlmTranslator):
         if request.source_language != "Japanese" or request.target_language != "Chinese":
             return super().translate(request)
         started = time.perf_counter()
+        from ..asr.nonverbal import sound_only, spoken_copy
+        if sound_only(request.text):
+            return Translation(text="", latency=time.perf_counter() - started, skipped=True)
+        clean = spoken_copy(request.text)
+        if not request.is_final and pending_intent(clean, related=contextual(request)):
+            return Translation(text="", latency=time.perf_counter() - started, skipped=True)
+        fixed = phrase(clean, final=request.is_final, related=contextual(request))
+        if fixed is not None:
+            return Translation(fixed, latency=time.perf_counter() - started)
+        if clean != request.text:
+            request = replace(request, text=clean)
         if request.is_final:
             from .jpmeaning import resolve
             request = replace(request, text=_clarify(resolve(request.text)))

@@ -35,6 +35,8 @@ def warm_recognizer():
         try:
             from .asr import haas
             haas.prewarm()
+            from .asr.reazon import warm_opening
+            warm_opening()
         except Exception:
             log.exception("Japanese recognizer prewarm failed")
     threading.Thread(target=load, name="mimicue-jp-load", daemon=True).start()

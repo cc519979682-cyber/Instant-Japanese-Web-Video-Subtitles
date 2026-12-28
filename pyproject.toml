@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mimicue"
-version = "2.0.0"
+version = "2.0.1"
 description = "Local Japanese to Chinese subtitles for browser video on Windows"
 license = "MIT"
 readme = "README.md"

@@ -2,7 +2,7 @@
 
 看日语视频时，直接在播放器下方看简体中文字幕。拖动进度条，听幕会先清掉上一段的字，优先处理你跳到的位置。语音识别和翻译在 Windows 电脑上运行，无需申请 API 密钥。
 
-**[下载 Windows x64 一键安装包 · v2.0.0](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.0/MimiCue-2.0.0-Setup-x64.exe)**　[版本说明与校验值](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.0)　[English](docs/README.en.md)
+**[下载 Windows x64 一键安装包 · v2.0.1](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.1/MimiCue-2.0.1-Setup-x64.exe)**　[版本说明与校验值](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/tag/v2.0.1)　[English](docs/README.en.md)
 
 <p>
   <img src="docs/playback.png" width="71%" alt="无字幕轨的日语合成语音样片，在浏览器内生成中文字幕“这是测试”">
@@ -11,9 +11,19 @@
 
 上图是本地测试视频和扩展的实拍截图。视频没有字幕轨。第一次使用需要下载模型，冷启动时载入模型也需要几秒。实际出字速度取决于电脑、网络和播放器。
 
+## 2.0.1 更新了什么
+
+- **一句话越说越轻**时，听幕会在识别用的音频副本里补偿音量，网页播放音量保持不变。
+- **短句先听清词尾**。例如「動かないで」说到「動か」时，先等否定词尾，再显示“别动”。遇到容易混淆的短句，均衡和精听档会用小模型复核。
+- 减少呼吸声、咳嗽声触发的无关字幕。识别进程意外退出时，备用识别器会接手，听幕会尝试恢复原进程。
+
+[查看日语听写对照和已知限制](docs/TESTING.md)
+
+**从 2.0.0 升级**　关闭控制台和正在听译的页面，将新版安装到原目录。在 `chrome://extensions/` 或 `edge://extensions/` 重新加载听幕，重新打开视频页。可继续使用已校验的模型。新版单独缓存字幕，首次重看旧视频时会重新识别。
+
 ## 第一次使用
 
-1. **安装。** 下载上方的 EXE，选择一个可写的独立文件夹，点击「一键安装」。无需单独安装 Python、CUDA 或其他模型软件。安装包约 52.3 MiB，尚未数字签名，可对照 [SHA-256](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.0/SHA256SUMS.txt) 核验。
+1. **安装。** 下载上方的 EXE，选择一个可写的独立文件夹，点击「一键安装」。无需单独安装 Python、CUDA 或其他模型软件。安装包约 52.35 MiB，尚未数字签名，可对照 [SHA-256](https://github.com/cc519979682-cyber/Instant-Japanese-Web-Video-Subtitles/releases/download/v2.0.1/SHA256SUMS.txt) 核验。
 2. **等控制台显示「模型已就绪」。** 首次打开会根据显卡推荐档位并自动准备，倒计时内可以自己选。下载中断后重试会尽量续传。建议预留 10 GB 空间。
 3. **首次加载扩展。** 在控制台点击「打开 Chrome」或「打开 Edge」，扩展路径会自动复制。进入 `chrome://extensions/` 或 `edge://extensions/`，开启「开发者模式」，点「加载已解压的扩展程序」或「加载解压缩的扩展」，按 Ctrl + V 粘贴路径并选择该文件夹。此步骤需要在使用的浏览器里手动确认一次。[Chrome 图示](https://developer.chrome.com/docs/extensions/get-started/tutorial/hello-world#load-unpacked)
 4. **打开视频。** 点开「听幕 MimiCue」，确认总开关已打开，语言为「日语 → 简体中文」。刷新已打开的视频页并播放。使用过 Realtime Subtitles 的用户请先关闭旧版开关，以免双层字幕。
@@ -44,7 +54,7 @@
 
 ## 拖动后多久出字
 
-在一台 RX 7800 XT 电脑上，使用已载入的精听档和人为加入分片延迟的本地日语样片，**松开进度条至看到新字幕的中位数为 428 毫秒**（6 次）。跳转到未缓存位置的独立测试为 564 毫秒（11 次），回到已缓存片段为 5 毫秒（11 次）。这些数据测的是播放器跳转，不能当作任意网站的首字延迟或识别准确率。[查看测试方法、范围和限制](docs/TESTING.md)
+在 2.0.0 版的基准测试中，用 RX 7800 XT 运行已载入的精听档，播放人为加入分片延迟的本地日语样片，**松开进度条至看到新字幕的中位数为 428 毫秒**（6 次）。跳转到未缓存位置的独立测试为 564 毫秒（11 次），回到已缓存片段为 5 毫秒（11 次）。这些数据测的是播放器跳转，不能当作任意网站的首字延迟或识别准确率。[查看测试方法、范围和限制](docs/TESTING.md)
 
 ## 常见问题
 

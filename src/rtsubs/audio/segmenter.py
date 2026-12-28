@@ -275,13 +275,21 @@ class Segmenter:
             return None
 
         audio = utt.audio()
+        if forced and hasattr(self.vad, "reset_evidence"):
+            self.vad.reset_evidence()
         if not forced:
+            # A compact Japanese reply can be shorter than the generic
+            # 220 ms cutoff. Only relax it after sustained, confident speech.
+            brief = (getattr(self.vad_cfg, "adapt_quiet_ja", False)
+                     and self.vad_cfg.min_speech_ms == 220
+                     and utt.speech_samples >= 3 * FRAME_SAMPLES
+                     and getattr(self.vad, "short_speech", lambda: False)())
             self.vad.reset()
             # Discard blips that are almost certainly not speech. Measured on
             # voiced samples only -- a 50 ms cough surrounded by pre-roll and
             # trailing silence still buffers ~800 ms, and feeding that to the
             # ASR model wastes GPU time and invites hallucinated text.
-            if utt.speech_samples < self._min_speech_samples:
+            if utt.speech_samples < self._min_speech_samples and not brief:
                 log.debug(
                     "dropping blip: %.0f ms voiced in %.0f ms buffered",
                     utt.speech_samples / SAMPLE_RATE * 1000,

@@ -156,6 +156,7 @@ class SubtitlePipeline:
         self._translate_queue = _StageQueue()
 
         # Recent committed (source, target) pairs given to the translator.
+        self._history_end: float | None = None
         self._history: deque[tuple[str, str]] = deque(maxlen=8)
         # Recent committed transcripts fed back to the ASR as a context prompt.
         self._asr_history: deque[str] = deque(maxlen=8)
@@ -256,6 +257,7 @@ class SubtitlePipeline:
     def clear_history(self) -> None:
         with self._lock:
             self._history.clear()
+            self._history_end = None
             self._asr_history.clear()
 
     # -- stage 1: VAD + segmentation ------------------------------------
@@ -379,13 +381,14 @@ class SubtitlePipeline:
                 self._emit(job, transcript.text, 0.0, source_language)
                 continue
 
-            if not segment.is_final and result.skipped and not result.text:
+            if result.skipped and not result.text:
                 # Keep the last usable translation on screen.
                 continue
             self.stats.last_translate_latency = result.latency
             if segment.is_final and result.text and not result.skipped:
                 with self._lock:
                     self._history.append((transcript.text, result.text))
+                    self._history_end = segment.start_time + segment.duration if source_language == "Japanese" else None
 
             self._emit(job, result.text or transcript.text, result.latency, source_language)
 
@@ -423,13 +426,16 @@ class SubtitlePipeline:
     ):
         assert self._translator is not None
         with self._lock:
-            history = tuple(self._history)[-self.cfg.translate.history_turns :]
+            turns = self.cfg.translate.history_turns
+            history = tuple(self._history)[-turns:] if turns > 0 else ()
+            adjacent = (bool(history) and self._history_end is not None
+                        and -.36 <= segment.start_time - self._history_end <= 3.0)
         return self._translator.translate(
             TranslationRequest(
                 text=transcript.text,
                 source_language=source_language,
                 target_language=self.cfg.translate.target_language,
-                history=history,
+                history=history, adjacent=adjacent,
                 # A review can use the full-sentence prompt and its exact
                 # translation cache. Only the real final enters the timeline.
                 is_final=segment.is_final or segment.review,

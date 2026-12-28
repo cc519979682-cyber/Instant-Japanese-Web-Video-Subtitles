@@ -26,6 +26,8 @@ class TranslationRequest:
     history: tuple[tuple[str, str], ...] = ()
     #: False for the still-changing live line, which may be a partial sentence.
     is_final: bool = True
+    #: Last source clause completed in this stream, without a seek or long gap.
+    adjacent: bool = False
 
 
 class Translator(ABC):

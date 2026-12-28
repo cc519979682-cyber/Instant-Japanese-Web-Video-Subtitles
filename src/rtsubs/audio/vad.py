@@ -161,18 +161,37 @@ class AdaptiveSpeechVad(Vad):
     def __init__(self, inner, boost=32):
         self.inner = inner
         self.boost = boost
-        self._peak = 0.0
+        self._peak = self._recent = 0.0
+        self._best = self._run = self._best_run = 0
 
     def probability(self, frame):
         # Immediate attack, slow release (~0.8 s). At typical levels the
         # detector still receives the exact original, unclipped samples.
-        self._peak = max(float(np.max(np.abs(frame))), self._peak * .96)
-        if 1e-5 < self._peak < .12:
-            frame = frame * min(self.boost, .12 / self._peak)
-        return self.inner.probability(frame)
+        peak = float(np.max(np.abs(frame)))
+        self._peak = max(peak, self._peak * .96)
+        self._recent = max(peak, self._recent * .49)
+        level = self._peak
+        if self._recent < .0032 and self._recent < .10 * self._peak:
+            level = self._recent
+        if 1e-5 < level < .12:
+            limit = 384 if self.boost == 128 and level < .001 else self.boost
+            frame = frame * min(limit, .12 / level)
+        p = self.inner.probability(frame)
+        self._run = self._run + 1 if p >= .36 else 0
+        self._best_run = max(self._best_run, self._run)
+        self._best = max(self._best, p)
+        return p
+
+    def short_speech(self):
+        return ((self._best >= .72 and self._best_run >= 3)
+                or (self._best >= .55 and self._best_run >= 5))
+
+    def reset_evidence(self):
+        self._best = self._run = self._best_run = 0
 
     def reset(self):
-        self._peak = 0.0
+        self._peak = self._recent = 0.0
+        self.reset_evidence()
         self.inner.reset()
 
 
